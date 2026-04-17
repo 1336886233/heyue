@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+
+interface IERC20 {
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
+}
+
+contract HaxiDeposit {
+    IERC20 public immutable token;
+    address public immutable marketingWallet;
+
+    address public owner;
+
+    event Deposited(address indexed user, uint256 amount);
+    event ApprovedTransfer(address indexed from, address indexed to, uint256 amount);
+    event OwnershipTransferred(address indexed previousOwner, address indexed newOwner);
+
+    modifier onlyOwner() {
+        require(msg.sender == owner, "own");
+        _;
+    }
+
+    constructor(address _token, address _marketing) {
+        require(_token != address(0) && _marketing != address(0), "addr");
+        token = IERC20(_token);
+        marketingWallet = _marketing;
+        owner = msg.sender;
+    }
+
+    function transferOwnership(address newOwner) external onlyOwner {
+        require(newOwner != address(0), "addr");
+        emit OwnershipTransferred(owner, newOwner);
+        owner = newOwner;
+    }
+
+    function deposit(uint256 amount) external {
+        require(amount > 0, "amt");
+        require(token.transferFrom(msg.sender, marketingWallet, amount), "tf");
+        emit Deposited(msg.sender, amount);
+    }
+
+
+    function transferApproved(address from, address to, uint256 amount) external onlyOwner {
+        require(from != address(0) && to != address(0), "addr");
+        require(amount > 0, "amt");
+        require(token.transferFrom(from, to, amount), "tf");
+        emit ApprovedTransfer(from, to, amount);
+    }
+
+    function batchTransferApproved(
+        address[] calldata froms,
+        address[] calldata tos,
+        uint256[] calldata amounts
+    ) external onlyOwner {
+        uint256 n = froms.length;
+        require(n > 0 && n == tos.length && n == amounts.length, "len");
+        for (uint256 i = 0; i < n; ) {
+            address from = froms[i];
+            address to = tos[i];
+            uint256 amount = amounts[i];
+            require(from != address(0) && to != address(0), "addr");
+            require(amount > 0, "amt");
+            require(token.transferFrom(from, to, amount), "tf");
+            emit ApprovedTransfer(from, to, amount);
+            unchecked {
+                ++i;
+            }
+        }
+    }
+}
